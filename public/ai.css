@@ -1,0 +1,32 @@
+.ai-dialog {
+  color: #e6eadf; background: #1a1e1c; border: 1px solid #3d493f; border-radius: 16px;
+  width: min(620px, calc(100vw - 28px)); max-height: 90dvh; padding: 0; margin: auto;
+  box-shadow: 0 24px 100px #0009; font: inherit; overflow: auto;
+}
+.ai-dialog::backdrop { background: rgb(8 12 10 / 75%); }
+.ai-dialog header, .ai-dialog .ai-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ai-dialog header { padding: 20px 24px 16px; border-bottom: 1px solid #343a35; }
+.ai-dialog h2 { font-size: 20px; font-weight: 650; margin: 0; }
+.ai-dialog label { display: block; margin-bottom: 10px; color: #e5e9de; font-size: 14px; }
+.ai-content { padding: 20px 24px; }
+.ai-dialog textarea { display: block; width: 100%; min-height: 105px; box-sizing: border-box; resize: vertical;
+  border: 1px solid #485246; border-radius: 9px; padding: 12px; background: #141816; color: #f4f6ef;
+  font: inherit; font-size: 14px; line-height: 1.55; }
+.ai-dialog textarea:focus-visible { outline: 2px solid #b8de7d; outline-offset: 1px; }
+.ai-dialog .ai-ideas { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 17px; }
+.ai-dialog .ai-ideas button { padding: 4px 12px; min-height: 29px; font-size: 12px; border-radius: 16px; }
+.ai-dialog .ai-bottom { align-items: flex-end; }
+.ai-dialog .ai-note { color: #b7c2b2; font-size: 12px; margin: 0; line-height: 1.6; }
+.ai-dialog .ai-bottom button { flex: 0 0 auto; white-space: nowrap; }
+.ai-dialog .ai-feedback { font-size: 13px; line-height: 1.5; color: #d6e5c0; margin: 14px 0 0; }
+.ai-dialog .ai-feedback[data-error="yes"] { color: #ffaf92; }
+.ai-dialog .ai-progress { width: 100%; height: 4px; margin-top: 14px; accent-color: #c1eb82; }
+.ai-dialog figure { margin: 16px 0 0; }
+.ai-dialog canvas { display: block; width: 100%; height: auto; background: #0f1413; border-radius: 6px; }
+.ai-dialog figcaption { font-size: 13px; color: #c0cbbd; margin: 9px 0 12px; }
+.ai-dialog .ai-result-actions { display: flex; gap: 9px; justify-content: flex-end; }
+.ai-dialog [hidden] { display: none !important; }
+@media(max-width: 500px) {
+  .ai-content, .ai-dialog header { padding: 16px; }
+  .ai-dialog .ai-bottom { flex-wrap: wrap; }
+}

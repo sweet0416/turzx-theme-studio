@@ -1,4 +1,22 @@
 services:
+  ai:
+    image: turzx-theme-ai:${GIT_SHA:-development}
+    build:
+      context: ./ai
+      args:
+        GIT_SHA: ${GIT_SHA:-development}
+        BUILD_TIME: ${BUILD_TIME:-unknown}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      AI_PUBLIC_ORIGIN: ${AI_PUBLIC_ORIGIN:-}
+      AI_HOURLY_LIMIT: ${AI_HOURLY_LIMIT:-4}
+      AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-12}
+    volumes:
+      - "${AI_SECRETS_DIR:-./secrets}:/run/secrets:ro"
+      - ai_state:/state
   studio:
     image: turzx-theme-studio:${GIT_SHA:-development}
     build:
@@ -19,3 +37,5 @@ services:
       interval: 30s
       timeout: 3s
       retries: 3
+volumes:
+  ai_state:

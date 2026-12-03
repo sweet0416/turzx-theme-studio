@@ -1,7 +1,9 @@
 node_modules/
 *.turtheme
+!public/samples/relay.turtheme
 *.h264
 *.mp4
 *.log
 .env*
+secrets/
 test-results/
