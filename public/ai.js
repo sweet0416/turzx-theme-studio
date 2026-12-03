@@ -1,5 +1,6 @@
 import { generateTheme } from './core/generate.js';
 import { toPng } from './canvas.js';
+import { placeLabel } from './core/layout.js';
 
 const dialog = document.createElement('dialog');
 dialog.className = 'ai-dialog';
@@ -52,7 +53,7 @@ function feedback(message, error = false) {
 
 async function status() {
   try {
-    const r = await fetch('./api/ai/status', { cache: 'no-store' });
+    const r = await fetch('./api/ai/status', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Error();
     const data = await r.json();
     configured = data.configured;
@@ -92,11 +93,27 @@ function drawArtwork(ctx, design) {
     } else { ctx.fillStyle = s.fill; ctx.fill(); }
   }
   ctx.textBaseline = 'top';
+  const occupied = design.sensors.filter(s => !s.hidden).map(s => {
+    const px = s.size * 96 / 72;
+    ctx.font = 'bold ' + px + 'px Consolas,monospace';
+    return { x: s.x, y: s.y, w: Math.ceil(ctx.measureText('100%').width + px / 3), h: Math.ceil(px * 1.25) };
+  });
   for (const l of design.labels) {
     ctx.textAlign = l.align;
     ctx.fillStyle = l.color;
-    ctx.font = l.weight + ' ' + l.size + 'px "Segoe UI","Microsoft YaHei",sans-serif';
-    ctx.fillText(l.text, l.x, l.y);
+    let px = l.size;
+    const font = () => l.weight + ' ' + px + 'px "Segoe UI","Microsoft YaHei",sans-serif';
+    ctx.font = font();
+    let width = ctx.measureText(l.text).width;
+    if (width > 1264) {
+      px *= 1264 / width;
+      ctx.font = font();
+      width = ctx.measureText(l.text).width;
+    }
+    const before = l.align === 'right' ? width : l.align === 'center' ? width / 2 : 0;
+    const box = placeLabel({ x: l.x - before, y: l.y, w: width, h: px * 1.3 }, occupied);
+    occupied.push(box);
+    ctx.fillText(l.text, box.x + before, box.y);
   }
 }
 
@@ -112,7 +129,7 @@ async function build(design) {
     ctx.fillText(sample[s.key], s.x, s.y);
   }
   const previewPng = await toPng(canvas);
-  const r = await fetch('./samples/relay.turtheme');
+  const r = await fetch('./samples/relay.turtheme', { signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error('读取原生主题模板失败');
   const bytes = generateTheme(new Uint8Array(await r.arrayBuffer()), {
     name: design.name, background, previewPng, sensors: design.sensors.map(s => ({ ...s, key: nativeKey[s.key] })),
@@ -128,7 +145,8 @@ el('ai-form').addEventListener('submit', async event => {
   el('ai-run').disabled = true; el('ai-progress').hidden = false; el('ai-result').hidden = true;
   feedback('AI 正在绘制背景并安排传感器，通常需要一至三分钟。');
   try {
-    const r = await fetch('./api/ai/theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idea }) });
+    const r = await fetch('./api/ai/theme', { method: 'POST', signal: AbortSignal.timeout(255000),
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idea }) });
     let response;
     try { response = await r.json(); } catch { throw new Error('设计服务连接中断，请查看剩余额度后重试'); }
     if (!r.ok || !response.design) throw new Error(response.error || 'AI 未返回有效设计');
@@ -137,7 +155,9 @@ el('ai-form').addEventListener('submit', async event => {
     dialog.querySelector('figcaption').textContent = response.design.name + ' · 1280 × 720';
     el('ai-result').hidden = false;
     feedback('原生主题已生成，可直接下载或进入工作台微调。');
-  } catch (error) { feedback(error.message || '生成失败', true); }
+  } catch (error) {
+    feedback(error.name === 'TimeoutError' ? '等待服务响应超时。请查看剩余额度后再试。' : error.message || '生成失败', true);
+  }
   finally { working = false; el('ai-progress').hidden = true; status(); }
 });
 el('ai-apply').addEventListener('click', () => {

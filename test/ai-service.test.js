@@ -77,6 +77,46 @@ test('only bounded drawing data and three unique native sensors reach the client
   }
 });
 
+test('at largest font size, three coincident sensors fit at each corner without overlapping', () => {
+  // Actual GDI+ MeasureString bounds (Consolas Bold, 70 pt, 96 dpi).
+  const measuredWidth=243, measuredHeight=121;
+  for (const [x,y] of [[-2,-3],[1280,0],[0,720],[1280,720],[640,360]]) {
+    const input=structuredClone(design);
+    input.sensors.forEach(s => Object.assign(s,{x,y,size:70}));
+    const {sensors}=validateDesign(input);
+    assert.deepEqual(validateDesign({...input,sensors}).sensors,sensors);
+    for (const [i,s] of sensors.entries()) {
+      assert.ok(s.x>=4 && s.x+measuredWidth<=1276 && s.y>=4 && s.y+measuredHeight<=716);
+      for (const other of sensors.slice(0,i)) {
+        assert.ok(Math.abs(s.x-other.x)>=measuredWidth+6 || Math.abs(s.y-other.y)>=measuredHeight+6);
+      }
+    }
+  }
+});
+
+test('design names remain valid Windows filenames independently of the display title', () => {
+  for (const [input,expected] of [
+    ['Orbit: Dawn/West. ','Orbit Dawn West'],['PRN.txt','_PRN.txt'],['LPT1','_LPT1'],
+    ['  ','原创主题'],['<>:"/\\|?*.','原创主题'],['.','原创主题'],['星空。','星空。']
+  ]) {
+    const output=validateDesign({...design,name:input,title:'Orbit: Dawn'});
+    assert.equal(output.name,expected);assert.equal(output.title,'Orbit: Dawn');
+  }
+  assert.equal([...validateDesign({...design,name:'星'.repeat(60)}).name].length,48);
+});
+
+test('preserves fitting positions and only moves an overlapping visible value the shortest distance', () => {
+  const input=structuredClone(design);
+  input.sensors[0]={...input.sensors[0],x:200,y:100,size:30};
+  input.sensors[1]={...input.sensors[1],x:200,y:101,size:30};
+  input.sensors[2]={...input.sensors[2],x:200,y:101,size:30,hidden:true};
+  const {sensors}=validateDesign(input);
+  assert.deepEqual(sensors[0],input.sensors[0]);
+  assert.deepEqual(sensors[2],input.sensors[2]);
+  assert.equal(sensors[1].x,200);assert.equal(sensors[1].y,162);
+  assert.equal(input.sensors[1].y,101);
+});
+
 test('submits one fixed-model request, validates streamed response and filters private fields',async t=>{
   let requests=0;
   const app=await listen(t,{stateFile:await storage(t),fetchImpl:async (url,options)=>{

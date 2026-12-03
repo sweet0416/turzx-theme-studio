@@ -26,6 +26,16 @@ function string(value, limit) {
   return value.trim();
 }
 
+function themeName(value) {
+  if (typeof value !== 'string') invalid();
+  const clean = value.replace(/[<>:"/\\|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/gu,' ')
+    .trim().replace(/\s+/gu,' ');
+  const reserved = /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]|conin\$|conout\$)(?:\.|$)/iu;
+  const base = clean.replace(/[. ]+$/u,'');
+  const name = reserved.test(base) ? '_' + base : base;
+  return [...name].slice(0,48).join('').replace(/[. ]+$/u,'') || '原创主题';
+}
+
 function color(value) {
   if (typeof value !== 'string' || !/^#[\da-f]{6}$/i.test(value)) invalid();
   return value.toUpperCase();
@@ -80,9 +90,44 @@ function sensor(value) {
   if (typeof v.hidden !== 'boolean') invalid();
   const size = Math.round(number(v.size, 8, 70));
   return {
-    key:option(v.key, SENSOR_KEYS), x:Math.round(number(v.x, 0, WIDTH - 1)), y:Math.round(number(v.y, 0, HEIGHT - 1)),
+    key:option(v.key, SENSOR_KEYS), x:Math.round(number(v.x, -WIDTH, 2 * WIDTH)), y:Math.round(number(v.y, -HEIGHT, 2 * HEIGHT)),
     size, color:color(v.color), hidden:v.hidden
   };
+}
+
+const EDGE = 4, GAP = 6;
+const clamp = (value, min, max) => Math.min(Math.max(value,min),max);
+
+function placeSensors(sensors) {
+  const occupied = [];
+  for (const s of sensors) {
+    if (s.hidden) {
+      s.x = clamp(s.x,0,WIDTH-1); s.y = clamp(s.y,0,HEIGHT-1);
+      continue;
+    }
+    // At 96 dpi, Windows GDI+ measures Consolas Bold "100%" at about
+    // 2.60 em wide and 1.30 em high, including its text padding.
+    const em = s.size * 96 / 72;
+    const w = Math.ceil(2.7*em)+2, h = Math.ceil(1.35*em)+2;
+    const maxX = WIDTH-EDGE-w, maxY = HEIGHT-EDGE-h;
+    const requestedX = clamp(s.x,EDGE,maxX), requestedY = clamp(s.y,EDGE,maxY);
+    const xs = [requestedX], ys = [requestedY];
+    for (const box of occupied) {
+      xs.push(box.x-GAP-w, box.x+box.w+GAP);
+      ys.push(box.y-GAP-h, box.y+box.h+GAP);
+    }
+    // The closest valid translation touches a blocking box's edge on any
+    // displaced axis. With three sensors there are at most 25 candidates.
+    let bestDistance = Infinity;
+    for (const x of xs) for (const y of ys) {
+      if (x<EDGE || y<EDGE || x>maxX || y>maxY) continue;
+      if (occupied.some(b => x+w+GAP>b.x && b.x+b.w+GAP>x && y+h+GAP>b.y && b.y+b.h+GAP>y)) continue;
+      const distance = (x-requestedX)**2 + (y-requestedY)**2;
+      if (distance < bestDistance) { bestDistance=distance; s.x=x; s.y=y; }
+    }
+    if (!Number.isFinite(bestDistance)) invalid();
+    occupied.push({x:s.x,y:s.y,w,h});
+  }
 }
 
 // Return only data used by the renderer. Arbitrary provider-supplied fields
@@ -92,8 +137,9 @@ export function validateDesign(value) {
   if (v.width !== WIDTH || v.height !== HEIGHT) invalid();
   const sensors = list(v.sensors, 3, 3).map(sensor);
   if (new Set(sensors.map(item => item.key)).size !== 3 || sensors.every(item => item.hidden)) invalid();
+  placeSensors(sensors);
   return {
-    name:string(v.name, 48), title:string(v.title, 64), width:WIDTH, height:HEIGHT,
+    name:themeName(v.name), title:string(v.title, 64), width:WIDTH, height:HEIGHT,
     background:color(v.background), shapes:list(v.shapes, 1, MAX_SHAPES).map(shape),
     labels:list(v.labels, 1, MAX_LABELS).map(label), sensors
   };
